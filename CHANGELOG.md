@@ -1,3 +1,6 @@
+## 3.55.3 — 2026-12-02
+- **LTV report — thanh tuần cài rộng hơn.** Dòng phụ "Xd · N user" bị xô xuống hàng dưới; đặt `min-width` cho rail + `white-space:nowrap` ⇒ mỗi tuần gọn 1 dòng.
+
 ## 3.55.2 — 2026-12-02
 - **LTV report — sửa view 1 không hiện dữ liệu.** RPC `ltv_meta` trả cột `week_start`, nhưng frontend đọc nhầm `.start` ⇒ tuần mặc định = undefined ⇒ bảng/biểu đồ "Hòa vốn theo quốc gia" trống + tiêu đề "Tuần NaN/NaN". Sửa type + tham chiếu dùng `week_start`.
 - **Đổi sang tông tối khớp af-console.** Trang LTV trước đây ép màu sáng (đảo tông với app). Thêm override `@media (prefers-color-scheme: dark)` cho toàn bộ bảng/biểu đồ/picker (nền, chữ, đường kẻ, pill, cột "Toàn app"…), khớp dark mode hệ thống như phần còn lại của console.
