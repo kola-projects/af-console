@@ -1,3 +1,8 @@
+## 3.55.0 — 2026-12-02
+- **Trang "LTV report" (app 050 GBA Emulator)** — productionize tool local LTV Report lên af-console. Menu **LTV report** (icon xu hướng) chỉ **ua_manager + admin** thấy; route `/ltv` gate `UA_MANAGER_ROLES` (RLS + RPC chặn thật). Ba view đã chốt với chủ sản phẩm, port nguyên từ `LTV Report/index.html`: (1) **Hòa vốn theo quốc gia** (thanh tuần cài trái thu/mở · bảng chỉ số × nước · 2 biểu đồ LTV÷CPI [vạch 100%] & LTV$ · bảng ÷CPI theo từng ngày tuổi), (2) **So sánh tuần cài** (LTV/÷CPI cùng mốc tuổi D1/7/15/30/45/60/90 qua các tuần, nhiều nước), (3) **Đóng góp theo cohort** (doanh thu ngày D theo tuổi cohort, cộng dồn ÷ chi của chính ngày đó, headline hòa vốn-trong-ngày). Bộ chọn quốc gia = sidebar phải cố định (tìm + sắp xếp + đa chọn + Top 8). Phí Play mặc định 28% (chỉ trừ IAP). Chỉ số doanh thu Tổng/QC/Mua. Dữ liệu qua RPC `ltv_meta`/`ltv_rows`/`ltv_weekstats_rows`/`ltv_contrib_rows` đọc materialized view `mv_ltv` (migration AF 0066+0067).
+- **Edge function `ltv-050-sync`** (`supabase/functions/`) — cron collector hằng ngày: GA4 Data API (service-account JWT RS256 bằng WebCrypto) + Adjust Report Service (chi theo nước) + bdash (chi toàn app, dự phòng) → nạp Supabase, ghi run-log vào `cron_runs`. Hiện trên trang **Cron jobs** như mọi job khác (job `ltv-050-sync` + `ltv-050-refresh`). Secret (GA4 SA JSON, Adjust token) trong Supabase Vault.
+- Số liệu **đối chiếu khớp bản local** (parity v_ltv ↔ DuckDB: new_users/cost/paid/cum_ad/cum_purchase/ltv/ltv_cpi trùng từng số). Chưa tự đăng nhập bằng tài khoản ua_manager để bấm thử bản production (gate đăng nhập dùng tài khoản thật).
+
 # Changelog — af-console (AFC)
 
 Version của AFC đồng bộ theo version framework AF (bắt đầu gắn từ 3.8.0).

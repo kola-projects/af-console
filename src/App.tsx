@@ -32,6 +32,7 @@ import Compare from './routes/Compare'
 import CompareDetail from './routes/CompareDetail'
 import UaReport from './routes/UaReport'
 import CronJobs from './routes/CronJobs'
+import LtvReport from './routes/LtvReport'
 
 const qc = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -98,6 +99,7 @@ export default function App() {
             {/* Quản lý UA — UA Manager + admin XEM (sửa vẫn chỉ admin; RLS + RPC chặn thật) */}
             <Route path="ua-report" element={<RequireRoles roles={UA_MANAGER_ROLES}><UaReport /></RequireRoles>} />
             <Route path="cron-jobs" element={<RequireRoles roles={UA_MANAGER_ROLES}><CronJobs /></RequireRoles>} />
+            <Route path="ltv" element={<RequireRoles roles={UA_MANAGER_ROLES}><LtvReport /></RequireRoles>} />
             <Route path="requests" element={<Requests />} />
             {/* Nội bộ — chỉ admin */}
             <Route path="manage-apps" element={<RequireAdmin><ManageApps /></RequireAdmin>} />

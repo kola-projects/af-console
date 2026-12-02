@@ -21,6 +21,7 @@ import {
   GitCompare,
   Activity,
   CalendarClock,
+  TrendingUp,
   type LucideIcon,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -38,6 +39,7 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/evaluations', label: 'Evaluations', icon: Radar },
   { to: '/compare', label: 'So sánh', icon: GitCompare },
   { to: '/ua-report', label: 'UA activity Report', icon: Activity },
+  { to: '/ltv', label: 'LTV report', icon: TrendingUp },
   { to: '/manage-apps', label: 'Quản lý app', icon: SlidersHorizontal },
   { to: '/runs', label: 'Runs', icon: Play },
   { to: '/bugs', label: 'Bugs', icon: Bug },
@@ -62,6 +64,7 @@ const COMPARE_NAV: NavItem = { to: '/compare', label: 'So sánh', icon: GitCompa
 // (role ua thường KHÔNG thấy — báo cáo soi hiệu quả từng người). UA Manager chỉ xem, không sửa.
 const UA_REPORT_NAV: NavItem = { to: '/ua-report', label: 'UA activity Report', icon: Activity }
 const CRON_NAV: NavItem = { to: '/cron-jobs', label: 'Cron jobs', icon: CalendarClock }
+const LTV_NAV: NavItem = { to: '/ltv', label: 'LTV report', icon: TrendingUp }
 
 export default function Shell({ email }: { email: string }) {
   const me = useQuery({ queryKey: ['me'], queryFn: myProfile })
@@ -76,7 +79,7 @@ export default function Shell({ email }: { email: string }) {
   const nav = isAdmin
     ? ADMIN_NAV
     : role === 'ua_manager'
-      ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, UA_REPORT_NAV, CRON_NAV, ...MEMBER_NAV.slice(1)]
+      ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, UA_REPORT_NAV, LTV_NAV, CRON_NAV, ...MEMBER_NAV.slice(1)]
       : role === 'ua'
         ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, ...MEMBER_NAV.slice(1)]
         : MEMBER_NAV
