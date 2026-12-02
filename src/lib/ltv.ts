@@ -3,7 +3,7 @@
 // Công thức giữ ĐÚNG như tool local (LTV Report/app.py + index.html) để số khớp bản local:
 //   - metric total = quảng cáo + mua(sau phí Play); ad = chỉ quảng cáo; iap = chỉ mua(sau phí).
 //   - week/compare dùng cộng dồn cum_ad + cum_purchase (cum_purchase = cum_rev - cum_ad).
-//   - contrib dùng doanh thu NGÀY (ad_revenue + totalRevenue*(1-play)) — công thức riêng của tool local.
+//   - contrib dùng doanh thu NGÀY: mua = totalRevenue - totalAdRevenue (nhất quán view 1/2; sửa bug đếm trùng của app.py).
 import { supabase } from './supabase'
 
 export const LTV_APP_CODE = '050'
@@ -71,11 +71,15 @@ export function revCum(metric: Metric, play: number, cumAd: number, cumPurchase:
   return cumAd + cumPurchase * (1 - p)
 }
 // ---- công thức doanh thu NGÀY (contrib) ----
+// rev = GA4 totalRevenue = TỔNG (mua + quảng cáo); ad = totalAdRevenue. Phần MUA = rev - ad.
+// (Sửa so với app.py local: app.py dùng ad + rev*(1-p) ⇒ ĐẾM TRÙNG quảng cáo. Ở đây dùng mua = rev - ad,
+//  nhất quán với view 1/2 và đúng theo GA4 — xác nhận bởi ops 050.)
 export function revDay(metric: Metric, play: number, ad: number, rev: number): number {
   const p = Math.max(0, Math.min(1, play))
   if (metric === 'ad') return ad
-  if (metric === 'iap') return rev * (1 - p)
-  return ad + rev * (1 - p)
+  const purchase = rev - ad
+  if (metric === 'iap') return purchase * (1 - p)
+  return ad + purchase * (1 - p)
 }
 
 export const SAMPLE_FULL = 500

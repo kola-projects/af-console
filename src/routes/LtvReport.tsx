@@ -211,7 +211,7 @@ export default function LtvReport() {
             <div className="ltv-rside-body">
               <input type="search" placeholder="Tìm quốc gia…" value={search} onChange={(e) => setSearch(e.target.value)} />
               <select value={sortKey} onChange={(e) => setSortKey(e.target.value as typeof sortKey)}>
-                <option value="new_users">Sắp xếp: User mới</option>
+                <option value="new_users">Sắp xếp: Số user của tệp</option>
                 <option value="cost">Sắp xếp: Chi tiêu</option>
                 <option value="rev">Sắp xếp: Doanh thu</option>
                 <option value="profit">Sắp xếp: Lợi nhuận</option>
@@ -284,7 +284,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
     ['CPI', (c) => F.money(c.cpi)],
     ['Ngày hòa vốn', (c) => (c.breakeven != null ? 'D' + c.breakeven : <span className="s-small">chưa</span>)],
     ['LTV÷CPI cuối', (c) => <RatioPill r={c.ratio_last} />],
-    ['Người mới (GA4)', (c) => F.int(c.new_users)],
+    ['Số user của tệp (GA4)', (c) => F.int(c.new_users)],
     ['Cài trả phí (Adjust)', (c) => F.int(c.paid)],
     ['Chi ($)', (c) => F.money(c.cost)],
     ['Doanh thu cuối ($)', (c) => F.money(c.rev_last)],
@@ -546,6 +546,7 @@ function ContribView({ date, metric, play }: { date: string; metric: Metric; pla
         </div></div>
       </div>
       <p className="note">Cột “Doanh thu” = theo đúng ngày phát sinh (không cộng dồn). Cột “Cộng dồn ÷ chi hôm nay” cộng doanh thu từ D0 trở xuống rồi chia chi UA của ngày: chạm <b>100%</b> ở tuổi nào nghĩa là chỉ cần user tới tuổi đó đã bù đủ chi UA hôm nay. Bấm W0 để mở D0–D7.</p>
+      <p className="note" style={{ color: 'var(--ltv-warn)' }}>⚠ Dữ liệu tính từ 2026-06-02 (tệp cài đầu tiên): “Thu hôm nay” và nhóm “Cũ hơn” CHƯA gồm user cài <b>trước 2026-06-02</b> — nhóm này vẫn sinh tiền (tháng 11/2026 ~27% doanh thu) nên hai số đó <b>thấp hơn thực tế</b>. View “Hòa vốn theo quốc gia / So sánh tuần cài” KHÔNG bị ảnh hưởng.</p>
     </div>
   )
 }
