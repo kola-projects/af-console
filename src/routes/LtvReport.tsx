@@ -107,7 +107,7 @@ export default function LtvReport() {
     if (!meta.data) return
     if (!week) {
       const def = meta.data.weeks.find((w) => w.max_age >= 80) ?? meta.data.weeks[meta.data.weeks.length - 1]
-      if (def) setWeek(def.start)
+      if (def) setWeek(def.week_start)
     }
     if (!date && meta.data.ga4_to) setDate(meta.data.ga4_to)
     if (picked.size === 0 && meta.data.countries.length) {
@@ -263,7 +263,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
 
   const C = aggregateWeek(rowsQ.data ?? [], metric, play, order)
   const maxAge = Math.max(0, ...C.flatMap((c) => c.series.map((p) => p.age)))
-  const wk = M.weeks.find((w) => w.start === week)
+  const wk = M.weeks.find((w) => w.week_start === week)
   const WS = statsQ.data ?? []
   const idx = WS.findIndex((w) => w.week_start === week)
   const colorOf = (code: string, i: number) => (code === 'ALL' ? '#1b2430' : PALETTE[i % PALETTE.length])
@@ -323,11 +323,11 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
         <div className="ltv-wk-nav">
           <button disabled={idx >= WS.length - 1} onClick={() => setWeek(WS[idx + 1].week_start)} title="Tuần cũ hơn">◀</button>
           <button disabled={idx <= 0} onClick={() => setWeek(WS[idx - 1].week_start)} title="Tuần mới hơn">▶</button>
-          <span className="cur">Tuần {wk ? `${weekLabel(wk.start).label}–${weekLabel(wk.start).end}` : ''} · {maxAge}d</span>
+          <span className="cur">Tuần {wk ? `${weekLabel(wk.week_start).label}–${weekLabel(wk.week_start).end}` : ''} · {maxAge}d</span>
         </div>
 
         <div className="ltv-card">
-          <h2>Nhóm cài tuần {wk ? `${weekLabel(wk.start).label}–${weekLabel(wk.start).end}` : ''} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
+          <h2>Nhóm cài tuần {wk ? `${weekLabel(wk.week_start).label}–${weekLabel(wk.week_start).end}` : ''} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
           <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi.</p>
           <div className="ltv-scroll">
             <table>
@@ -643,6 +643,17 @@ tr.ctog .caret{display:inline-block;width:14px;color:var(--ltv-muted)}
 tr.cdetail td{background:#fafbfc}
 tr.cdetail td.k{padding-left:32px;color:var(--ltv-muted);font-weight:500}
 @media(max-width:760px){.ltv-cols{flex-direction:column}.ltv-rside{position:static;flex-basis:auto;width:100%;max-height:none}.ltv-wk-layout{grid-template-columns:1fr}.ltv-wk-rail{position:static;max-height:none}}
+@media (prefers-color-scheme: dark){
+  .ltv-root{--ltv-bg:#0b0f17;--ltv-panel:#111827;--ltv-ink:#e5e7eb;--ltv-muted:#9aa4b4;--ltv-line:#1f2a3a;--ltv-accent:#3b82f6;--ltv-good:#34d399;--ltv-bad:#f87171;--ltv-warn:#fbbf24;--ltv-grid:#1f2a3a;background:#0b0f17}
+  .ltv-root select,.ltv-root input[type=number],.ltv-root input[type=date],.ltv-root input[type=search]{background:#0b0f17;color:var(--ltv-ink)}
+  .ltv-seg,.ltv-wk-nav button,.ltv-rtog{background:#0b0f17}
+  .ltv-root thead th{background:#0f1726}
+  .ltv-root thead th.all,.ltv-root tbody td.all{background:#15223b}
+  .ltv-citem:hover,.ltv-wk-item:hover,tr.ctog:hover td{background:#13203a}
+  tr.cdetail td{background:#0d1422}
+  .wi-r.g{background:#0c3a2a;color:#6ee7b7}.wi-r.m{background:#3a2e0c;color:#fcd34d}.wi-r.b{background:#3a1414;color:#fca5a5}.wi-r.x{background:#1f2a3a;color:#9aa4b4}
+  .ltv-pill.g{background:#0c3a2a;color:#6ee7b7}.ltv-pill.m{background:#3a2e0c;color:#fcd34d}.ltv-pill.b{background:#3a1414;color:#fca5a5}
+}
 `}</style>
   )
 }

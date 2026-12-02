@@ -9,7 +9,7 @@ import { supabase } from './supabase'
 export const LTV_APP_CODE = '050'
 export type Metric = 'total' | 'ad' | 'iap'
 
-export type LtvWeekMeta = { start: string; max_age: number; new_users: number }
+export type LtvWeekMeta = { week_start: string; max_age: number; new_users: number }
 export type LtvCountryMeta = {
   code: string; name: string; new_users: number; paid: number; cost: number; rev: number; profit: number
 }

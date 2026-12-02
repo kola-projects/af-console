@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   GraduationCap,
@@ -84,6 +84,7 @@ export default function Shell({ email }: { email: string }) {
         ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, ...MEMBER_NAV.slice(1)]
         : MEMBER_NAV
 
+  const wide = useLocation().pathname.startsWith('/ltv')
   const appVersion = APP_VERSION
   const [latestVersion, setLatestVersion] = useState<string>('')
   const [versionChecking, setVersionChecking] = useState(false)
@@ -100,7 +101,7 @@ export default function Shell({ email }: { email: string }) {
   const isLatestVersion = appVersion === latestVersion || !latestVersion
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1400px] gap-6 px-6 py-6">
+    <div className={`mx-auto flex min-h-full gap-6 px-6 py-6 ${wide ? 'max-w-none' : 'max-w-[1400px]'}`}>
       <nav className="w-44 flex-none">
         <div className="mb-4 flex items-center gap-2 px-1">
           <div className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm">

@@ -1,3 +1,8 @@
+## 3.55.2 — 2026-12-02
+- **LTV report — sửa view 1 không hiện dữ liệu.** RPC `ltv_meta` trả cột `week_start`, nhưng frontend đọc nhầm `.start` ⇒ tuần mặc định = undefined ⇒ bảng/biểu đồ "Hòa vốn theo quốc gia" trống + tiêu đề "Tuần NaN/NaN". Sửa type + tham chiếu dùng `week_start`.
+- **Đổi sang tông tối khớp af-console.** Trang LTV trước đây ép màu sáng (đảo tông với app). Thêm override `@media (prefers-color-scheme: dark)` cho toàn bộ bảng/biểu đồ/picker (nền, chữ, đường kẻ, pill, cột "Toàn app"…), khớp dark mode hệ thống như phần còn lại của console.
+- **Dùng hết chiều ngang.** Route `/ltv` bỏ `max-w-[1400px]` của Shell ⇒ không còn khoảng trắng 2 bên bóp nhỏ khung làm việc (trang khác không đổi).
+
 ## 3.55.1 — 2026-12-02
 - **LTV report — sửa công thức view 3 (Đóng góp theo cohort)** theo xác nhận GA4 của ops 050: `revenue` = GA4 totalRevenue = TỔNG (mua + quảng cáo), `ad_revenue` = totalAdRevenue. Trước đây view 3 tính Tổng = `ad_revenue + revenue*(1-phí)` ⇒ **đếm TRÙNG quảng cáo**. Nay phần mua = `revenue - ad_revenue` (nhất quán view 1/2): Tổng = ad + (rev-ad)*(1-phí) = rev khi phí 0; Mua (IAP) = (rev-ad)*(1-phí); Quảng cáo = ad. View 1/2 vốn đã đúng (không đổi).
 - **Ghi chú giới hạn trên view 3:** “Thu hôm nay” và nhóm “Cũ hơn” CHƯA gồm user cài **trước 2026-06-02** (tệp đầu tiên) — nhóm này vẫn sinh tiền (~27% doanh thu tháng 11/2026) nên hai số đó thấp hơn thực tế. Hiện rõ trên màn.
