@@ -1,3 +1,6 @@
+## 3.55.4 — 2026-12-02
+- **LTV report — thêm dòng "DT từ organic (ước tính)"** vào bảng view 1 (dưới "Trong đó IAP"). = doanh thu × (user của tệp GA4 − cài trả phí Adjust) / user của tệp — làm rõ vì sao LTV÷CPI <100% vẫn có thể lãi (nguồn organic miễn chi phí). Kèm ghi chú giải thích.
+
 ## 3.55.3 — 2026-12-02
 - **LTV report — thanh tuần cài rộng hơn.** Dòng phụ "Xd · N user" bị xô xuống hàng dưới; đặt `min-width` cho rail + `white-space:nowrap` ⇒ mỗi tuần gọn 1 dòng.
 

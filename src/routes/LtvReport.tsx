@@ -289,6 +289,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
     ['Chi ($)', (c) => F.money(c.cost)],
     ['Doanh thu cuối ($)', (c) => F.money(c.rev_last)],
     ['Trong đó IAP ($)', (c) => F.money(c.iap_last)],
+    ['DT từ organic (ước tính, $)', (c) => (c.new_users > 0 ? F.money(c.rev_last * Math.max(0, c.new_users - c.paid) / c.new_users) : '—')],
     ['Lợi nhuận ($)', (c) => <span className={c.profit >= 0 ? 'pos' : 'neg'}>{F.money(c.profit)}</span>],
     ['Cỡ mẫu', (c) => <span className={`s-${c.sample === 'đủ' ? 'full' : c.sample === 'xu hướng' ? 'trend' : 'small'}`}>{c.sample}</span>],
   ]
@@ -328,7 +329,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
 
         <div className="ltv-card">
           <h2>Nhóm cài tuần {wk ? `${weekLabel(wk.week_start).label}–${weekLabel(wk.week_start).end}` : ''} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
-          <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi.</p>
+          <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi. “DT từ organic” = phần doanh thu ước tính từ user KHÔNG qua cài trả phí (user của tệp GA4 − cài trả phí Adjust, giả định LTV đều nhau) — nguồn này miễn chi phí nên LTV÷CPI &lt;100% vẫn có thể lãi.</p>
           <div className="ltv-scroll">
             <table>
               <thead><tr><th className="k">Chỉ số \ Quốc gia</th>{C.map((c) => <th key={c.code} className={c.code === 'ALL' ? 'all' : ''}>{c.name}</th>)}</tr></thead>
