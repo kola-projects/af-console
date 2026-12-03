@@ -12,6 +12,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { myProfile } from '../lib/queries'
 import {
+  CREATIVE_MAX_DAYS,
   DAY_STATUS_LABEL,
   ROAS_MIN_AD_COST,
   UNASSIGNED,
@@ -49,6 +50,7 @@ import {
   type UaSummary,
 } from '../lib/uaReport'
 import DataTable, { type Column, type TotalRow } from '../components/DataTable'
+import DateRangePicker, { type DateShortcut } from '../components/DateRangePicker'
 import { Badge, Empty, ErrorBox, Loading, Mono, Stat, localTime } from '../components/ui'
 import ActionLog from './ua/ActionLog'
 import { Allocation, Overview, Results, TeamStats, Workload } from './ua/Activity'
@@ -832,6 +834,23 @@ export default function UaReport() {
     ]
   }, [today])
   const activePreset = presets.find((p) => p.from === from && p.to === to)?.id ?? null
+  // [3.56.0] Lối tắt trong ô chọn khoảng ngày. Mọi khoảng ở đây đều được job ua-creative-sync lấy sẵn số Kho
+  // creative, nên bấm là có ngay (khoảng tự chọn trên lịch thì lần đầu phải chờ ZooKeeper tính).
+  const shortcuts = useMemo<DateShortcut[]>(() => {
+    const monday = mondayOf(today)
+    const lastMonthEnd = addDays(`${today.slice(0, 8)}01`, -1)
+    return [
+      { id: 'today', label: 'Hôm nay', from: today, to: today },
+      { id: 'yesterday', label: 'Hôm qua', from: dayVN(1), to: dayVN(1) },
+      { id: 'last7', label: '7 ngày qua', from: dayVN(6), to: today },
+      { id: 'prev7', label: '7 ngày, tới hôm qua', from: dayVN(7), to: dayVN(1) },
+      { id: 'week', label: 'Tuần này', from: monday, to: today },
+      { id: 'lastweek', label: 'Tuần trước', from: addDays(monday, -7), to: addDays(monday, -1) },
+      { id: 'last30', label: '30 ngày qua', from: dayVN(29), to: today },
+      { id: 'month', label: 'Tháng này', from: `${today.slice(0, 8)}01`, to: today },
+      { id: 'lastmonth', label: 'Tháng trước', from: `${lastMonthEnd.slice(0, 8)}01`, to: lastMonthEnd },
+    ]
+  }, [today])
   // Ngày chưa chốt trong khoảng đang xem: D0 đang chạy, D-1/D-2 còn có thể đổi (xem dayStatus).
   const unsettled = useMemo(() => {
     const days = valid ? daysBetween(from, to) : []
@@ -844,9 +863,14 @@ export default function UaReport() {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-lg">UA activity Report</h1>
-        <input type="date" className={INPUT} value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} aria-label="Từ ngày" />
-        <span className="text-neutral-400">–</span>
-        <input type="date" className={INPUT} value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} aria-label="Đến ngày" />
+        <DateRangePicker
+          from={from}
+          to={to}
+          max={today}
+          shortcuts={shortcuts}
+          onApply={(a, b) => { setFrom(a); setTo(b) }}
+          note={(a, b) => (daysBetween(a, b).length > CREATIVE_MAX_DAYS ? `quá ${CREATIVE_MAX_DAYS} ngày: không có số Kho creative` : null)}
+        />
         <select className={INPUT} value={level} onChange={(e) => setLevel(e.target.value as UaLevel)} aria-label="Cấp thao tác">
           <option value="all">Mọi cấp</option>
           <option value="campaign">Cấp campaign</option>

@@ -16,6 +16,8 @@
 //  2. Cron job ua-creative-sync (header x-cron-secret, body { run_id }): lấy sẵn các khoảng ngày hay xem
 //     — 7 ngày gần nhất + hôm nay mỗi lần chạy; D-1, D-2, tháng này vài giờ một lần; D-3…D-6 mỗi ngày
 //     một lần. Tiến độ ghi vào cron_runs như mọi job khác.
+//     [3.56.0] Thêm các khoảng của lối tắt trong ô chọn ngày: 7 ngày tới hôm qua + tuần này (vài giờ một
+//     lần), 30 ngày qua (long_every_hours, mặc định 6), tuần trước + tháng trước (mỗi ngày một lần).
 //
 // Mỗi lần lấy số cả đội cho khoảng ≥ 7 ngày còn cập nhật ua_creative_uploads_daily (creative lên theo
 // ngày × người) — nguồn của Workload và biểu đồ lịch. CHỈ ĐỌC ZooKeeper.
@@ -47,8 +49,10 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const dayCount = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
 const cacheKey = (from: string, to: string, person: string | null, items: boolean) => `${from}|${to}|${person ?? "*"}|${items ? 1 : 0}`;
-/** Bản lưu còn "mới" trong bao lâu: khoảng chạm D0…D-2 còn đổi ⇒ 1 giờ; cũ hơn ⇒ 1 ngày. */
-const ttlMs = (to: string) => (to >= dayVN(2) ? 3600e3 : 24 * 3600e3);
+/** Bản lưu còn "mới" trong bao lâu: khoảng đã qua D-2 ⇒ 1 ngày; còn chạm D0…D-2 thì 1 giờ, riêng khoảng
+ *  dài trên 14 ngày ⇒ 6 giờ (zk tính mất cả phút, và vài giờ gần nhất ít làm đổi số của cả khoảng). */
+const ttlMs = (from: string, to: string) => (to < dayVN(2) ? 24 * 3600e3 : dayCount(from, to) > 14 ? 6 * 3600e3 : 3600e3);
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
 /** Ước lượng thời gian zk trả lời (giây) để trang web hiện cho người xem. */
 const etaSeconds = (from: string, to: string) => Math.round(4 + 2.4 * dayCount(from, to));
 
@@ -334,7 +338,7 @@ async function serve(admin: SupabaseClient, body: Json) {
   const age = row?.fetched_at ? Date.now() - Date.parse(row.fetched_at) : Infinity;
   const ready = (r: CacheRow, stale: boolean, refreshing: boolean) =>
     json({ status: "ready", data: r.payload, fetched_at: r.fetched_at, stale, refreshing });
-  if (row?.payload && age < ttlMs(to)) return ready(row, false, false);
+  if (row?.payload && age < ttlMs(from, to)) return ready(row, false, false);
   // Vừa lỗi dưới 1 phút trước và chưa từng có số ⇒ báo lỗi luôn, không dội zk liên tục.
   const errAge = row?.error && row.error_at ? Date.now() - Date.parse(row.error_at) : Infinity;
   if (!row?.payload && errAge < 60000) return json({ status: "error", error: row!.error });
@@ -372,6 +376,9 @@ async function cronRun(admin: SupabaseClient, runId: number, input: Json) {
     const today = dayVN(0);
     const recentH = Math.max(1, num(input.recent_every_hours ?? 3));
     const oldH = Math.max(1, num(input.old_every_hours ?? 24));
+    const longH = Math.max(1, num(input.long_every_hours ?? 6));
+    const monday = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
+    const lastMonthEnd = addDays(`${today.slice(0, 8)}01`, -1);
     const budgetMs = Math.max(20, num(input.budget_seconds ?? 100)) * 1000;
     // maxAgeH = 0 ⇒ lấy lại ở MỌI lần chạy. Thứ tự = thứ tự ưu tiên khi hết quỹ thời gian.
     const targets: { name: string; from: string; to: string; maxAgeH: number }[] = [
@@ -380,7 +387,12 @@ async function cronRun(admin: SupabaseClient, runId: number, input: Json) {
       { name: "D-1", from: dayVN(1), to: dayVN(1), maxAgeH: recentH },
       { name: "D-2", from: dayVN(2), to: dayVN(2), maxAgeH: recentH },
       { name: "tháng này", from: `${today.slice(0, 8)}01`, to: today, maxAgeH: recentH },
+      { name: "7 ngày tới hôm qua", from: dayVN(7), to: dayVN(1), maxAgeH: recentH },
+      { name: "tuần này", from: monday, to: today, maxAgeH: recentH },
       ...[3, 4, 5, 6].map((n) => ({ name: `D-${n}`, from: dayVN(n), to: dayVN(n), maxAgeH: oldH })),
+      { name: "tuần trước", from: addDays(monday, -7), to: addDays(monday, -1), maxAgeH: oldH },
+      { name: "30 ngày qua", from: dayVN(29), to: today, maxAgeH: longH },
+      { name: "tháng trước", from: `${lastMonthEnd.slice(0, 8)}01`, to: lastMonthEnd, maxAgeH: oldH },
     ];
     if (isDay(input.date_from) && isDay(input.date_to)) {
       // Chỉ định tay (backfill): chia thành các khoảng tối đa 31 ngày.

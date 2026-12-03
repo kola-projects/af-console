@@ -1,3 +1,10 @@
+## 3.56.0 — 2026-12-03
+
+- **UA activity Report — ô chọn khoảng ngày mới** thay cho hai ô ngày rời (`components/DateRangePicker.tsx`): một ô hiện "dd/mm/yyyy – dd/mm/yyyy", bấm mở bảng gồm cột **lối tắt** bên trái (Hôm nay · Hôm qua · 7 ngày qua · 7 ngày, tới hôm qua · Tuần này · Tuần trước · 30 ngày qua · Tháng này · Tháng trước) và lịch tháng bên phải, chân bảng có **Huỷ / Áp dụng**. Bấm một lối tắt là áp dụng ngay. Chọn tay: bấm ngày đầu rồi ngày cuối trên lịch (hoặc gõ vào ô Từ / Đến), báo cáo **chỉ tính lại khi bấm Áp dụng**. Dãy chip D0 … D-6 giữ nguyên.
+- **Vì sao đổi:** với hai ô ngày cũ, người dùng chọn từ ngày → đến ngày mà báo cáo không tính lại (log máy chủ của phiên báo lỗi cho thấy sau khi mở trang không có yêu cầu nào được gửi thêm), và mỗi lần đổi một ô là một khoảng dở dang. Ô mới không dùng ô ngày gốc của trình duyệt và chỉ đổi khoảng ngày một lần, lúc Áp dụng.
+- **Job `ua-creative-sync` lấy sẵn số Kho creative cho các lối tắt mới** (edge function `ua-creative-pipeline`): 7 ngày tới hôm qua + tuần này 3 giờ một lần, 30 ngày qua 6 giờ một lần (`long_every_hours`), tuần trước + tháng trước mỗi ngày một lần — bấm lối tắt là có số. Bản lưu của khoảng dài trên 14 ngày coi là "mới" trong 6 giờ thay vì 1 giờ (ZooKeeper tính khoảng dài mất cả phút).
+- Khoảng tự chọn trên lịch mà chưa ai xem thì lần đầu vẫn phải chờ ZooKeeper tính (khoảng 10–70 giây, trang tự cập nhật); quá 31 ngày thì không có số Kho creative — chân bảng chọn ngày ghi rõ trước khi Áp dụng.
+
 ## 3.55.4 — 2026-12-02
 - **LTV report — thêm dòng "DT từ organic (ước tính)"** vào bảng view 1 (dưới "Trong đó IAP"). = doanh thu × (user của tệp GA4 − cài trả phí Adjust) / user của tệp — làm rõ vì sao LTV÷CPI <100% vẫn có thể lãi (nguồn organic miễn chi phí). Kèm ghi chú giải thích.
 
