@@ -99,7 +99,7 @@ export default function App() {
             {/* Quản lý UA — UA Manager + admin XEM (sửa vẫn chỉ admin; RLS + RPC chặn thật) */}
             <Route path="ua-report" element={<RequireRoles roles={UA_MANAGER_ROLES}><UaReport /></RequireRoles>} />
             <Route path="cron-jobs" element={<RequireRoles roles={UA_MANAGER_ROLES}><CronJobs /></RequireRoles>} />
-            <Route path="ltv" element={<RequireRoles roles={UA_MANAGER_ROLES}><LtvReport /></RequireRoles>} />
+            <Route path="ltv" element={<RequireRoles roles={UA_ROLES}><LtvReport /></RequireRoles>} />
             <Route path="requests" element={<Requests />} />
             {/* Nội bộ — chỉ admin */}
             <Route path="manage-apps" element={<RequireAdmin><ManageApps /></RequireAdmin>} />

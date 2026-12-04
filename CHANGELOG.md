@@ -1,3 +1,8 @@
+## 3.57.0 — 2026-12-04
+
+- **LTV report mở cho role `ua`** (ngoài `ua_manager` + `admin`): chủ sản phẩm chốt 2026-12-04 "Cấp quyền để role UA, UA manager xem được". Route `/ltv` đổi gate từ `UA_MANAGER_ROLES` sang `UA_ROLES` (`App.tsx`); thêm **LTV report** vào nav của role `ua` (`Shell.tsx`). Cần migration DB **0069** (bộ role riêng cho `ltv_can_view()`) để RPC/RLS cho `ua` đọc — deploy sau khi migration đã apply.
+- **KHÔNG mở** UA activity Report và Cron jobs cho `ua` — hai mục này soi hiệu quả từng người nên vẫn chỉ `ua_manager` + `admin` (giữ nguyên `ua_report_can_view()`/`cron_can_view()`, quyết định 0063). `admin`/`ua_manager` không đổi.
+
 ## 3.56.0 — 2026-12-03
 
 - **UA activity Report — ô chọn khoảng ngày mới** thay cho hai ô ngày rời (`components/DateRangePicker.tsx`): một ô hiện "dd/mm/yyyy – dd/mm/yyyy", bấm mở bảng gồm cột **lối tắt** bên trái (Hôm nay · Hôm qua · 7 ngày qua · 7 ngày, tới hôm qua · Tuần này · Tuần trước · 30 ngày qua · Tháng này · Tháng trước) và lịch tháng bên phải, chân bảng có **Huỷ / Áp dụng**. Bấm một lối tắt là áp dụng ngay. Chọn tay: bấm ngày đầu rồi ngày cuối trên lịch (hoặc gõ vào ô Từ / Đến), báo cáo **chỉ tính lại khi bấm Áp dụng**. Dãy chip D0 … D-6 giữ nguyên.

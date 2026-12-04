@@ -73,7 +73,7 @@ export default function Shell({ email }: { email: string }) {
   const pending = useQuery({ queryKey: ['promotion'], queryFn: promotionCandidates, enabled: isAdmin })
   const newTags = useQuery({ queryKey: ['tags'], queryFn: tags, enabled: isAdmin })
   const newTagCount = newTags.data?.filter((t) => t.status === 'new').length ?? 0
-  // UA thấy Evaluations + So sánh (chèn sau Apps); UA Manager thấy thêm UA activity report + Cron jobs;
+  // UA thấy Evaluations + So sánh + LTV report (chèn sau Apps); UA Manager thấy thêm UA activity report + Cron jobs;
   // Admin đã có sẵn tất cả trong ADMIN_NAV.
   const role = me.data?.role
   const nav = isAdmin
@@ -81,7 +81,7 @@ export default function Shell({ email }: { email: string }) {
     : role === 'ua_manager'
       ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, UA_REPORT_NAV, LTV_NAV, CRON_NAV, ...MEMBER_NAV.slice(1)]
       : role === 'ua'
-        ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, ...MEMBER_NAV.slice(1)]
+        ? [MEMBER_NAV[0], COMPETITORS_NAV, COMPARE_NAV, LTV_NAV, ...MEMBER_NAV.slice(1)]
         : MEMBER_NAV
 
   const wide = useLocation().pathname.startsWith('/ltv')
