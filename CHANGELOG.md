@@ -1,3 +1,8 @@
+## 3.58.0 — 2026-12-04
+
+- **Rail tuần (LTV report · view Hòa vốn) đổi số theo lựa chọn quốc gia:** cột "÷CPI cuối" bên trái trước đây luôn là số **Toàn app**. Nay: nếu **"Toàn app" nằm trong các quốc gia đang chọn** → giữ số Toàn app; nếu **KHÔNG chọn Toàn app** → hiện **trung bình LTV÷CPI cuối của các quốc gia đang chọn** (bỏ qua nước thiếu CPI), và dòng phụ đổi "user" thành **tổng user các nước đang chọn**. Tiêu đề rail đổi "÷CPI cuối" ↔ "÷CPI TB" kèm tooltip. Mỗi nước fetch weekstats song song (`useQueries`), chỉ khi cần.
+- Vì sao: người dùng muốn rail phản ánh đúng tệp quốc gia đang xem, không phải luôn Toàn app. Kiểm end-to-end tuần 08/09–14/09: 6 nước (MX 93 / BR 72 / IN 70 / US 123 / AR 84 / PH 63) → TB 84% (khớp đo trên DB), so với Toàn app 94%.
+
 ## 3.57.0 — 2026-12-04
 
 - **LTV report mở cho role `ua`** (ngoài `ua_manager` + `admin`): chủ sản phẩm chốt 2026-12-04 "Cấp quyền để role UA, UA manager xem được". Route `/ltv` đổi gate từ `UA_MANAGER_ROLES` sang `UA_ROLES` (`App.tsx`); thêm **LTV report** vào nav của role `ua` (`Shell.tsx`). Cần migration DB **0069** (bộ role riêng cho `ltv_can_view()`) để RPC/RLS cho `ua` đọc — deploy sau khi migration đã apply.

@@ -1,10 +1,10 @@
 // [0066] Trang "LTV report" (app 050 GBA Emulator) — port từ tool local LTV Report/index.html.
 // Ba view đã chốt với chủ sản phẩm: (1) Hòa vốn theo quốc gia, (2) So sánh tuần cài, (3) Đóng góp theo cohort.
-// Chỉ ua_manager + admin thấy (gate ở App.tsx + RLS/RPC). Số liệu khớp bản local (xem src/lib/ltv.ts).
+// Chỉ ua + ua_manager + admin thấy (gate ở App.tsx + RLS/RPC). Số liệu khớp bản local (xem src/lib/ltv.ts).
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueries } from '@tanstack/react-query'
 import {
-  F, PALETTE, LTV_APP_CODE, type Metric, ltvMeta, ltvRows, ltvWeekstats, ltvContrib,
+  F, PALETTE, LTV_APP_CODE, type Metric, type LtvWeekStatRow, ltvMeta, ltvRows, ltvWeekstats, ltvContrib,
   aggregateWeek, revCum, revDay, weekLabel,
 } from '../lib/ltv'
 
@@ -256,9 +256,21 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
     queryFn: () => ltvRows({ week, countries: order }), enabled: !!week && order.length > 0,
   })
   const statsQ = useQuery({ queryKey: ['ltv', 'weekstats'], queryFn: () => ltvWeekstats('ALL') })
+  // Rail tuần (÷CPI cuối mỗi tuần): "Toàn app" được chọn ⇒ hiện số Toàn app; KHÔNG chọn ⇒ TRUNG BÌNH
+  // LTV÷CPI cuối của các quốc gia đang chọn (fetch weekstats từng nước, chạy song song, chỉ khi cần).
+  const showAll = order.includes('ALL')
+  const selCountries = order.filter((c) => c !== 'ALL')
+  const perCountryQ = useQueries({
+    queries: selCountries.map((code) => ({
+      queryKey: ['ltv', 'weekstats', code],
+      queryFn: () => ltvWeekstats(code),
+      enabled: !showAll,
+    })),
+  })
 
   if (!order.length) return <div className="ltv-card">Chọn ít nhất một quốc gia ở menu bên phải.</div>
-  if (rowsQ.isLoading || statsQ.isLoading) return <div className="ltv-card">Đang tải…</div>
+  if (rowsQ.isLoading || statsQ.isLoading || (!showAll && perCountryQ.some((q) => q.isLoading)))
+    return <div className="ltv-card">Đang tải…</div>
   if (rowsQ.error) return <div className="ltv-card">Lỗi: {(rowsQ.error as Error).message}</div>
 
   const C = aggregateWeek(rowsQ.data ?? [], metric, play, order)
@@ -268,16 +280,42 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
   const idx = WS.findIndex((w) => w.week_start === week)
   const colorOf = (code: string, i: number) => (code === 'ALL' ? '#1b2430' : PALETTE[i % PALETTE.length])
 
-  const rail = WS.map((w) => {
-    const ad = Number(w.cum_ad ?? 0), iap = Number(w.cum_purchase ?? 0)
-    const rev = revCum(metric, play, ad, iap)
-    const nu = Number(w.new_users ?? 0), cost = Number(w.cost ?? 0), paid = Number(w.paid_installs ?? 0)
+  // LTV÷CPI cuối từ một hàng weekstats (tuần, tuổi cuối) — dùng cho cả Toàn app lẫn từng nước.
+  const ratioOf = (r: LtvWeekStatRow): number | null => {
+    const rev = revCum(metric, play, Number(r.cum_ad ?? 0), Number(r.cum_purchase ?? 0))
+    const nu = Number(r.new_users ?? 0), cost = Number(r.cost ?? 0), paid = Number(r.paid_installs ?? 0)
     const cpi = paid ? cost / paid : null
     const ltv = nu ? rev / nu : null
-    const ratio = ltv != null && cpi ? (ltv / cpi) * 100 : null
-    const cl = ratio == null ? 'x' : ratio >= 100 ? 'g' : ratio >= 80 ? 'm' : 'b'
+    return ltv != null && cpi ? (ltv / cpi) * 100 : null
+  }
+  // weekstats từng nước đã chọn, map theo tuần (chỉ khi KHÔNG chọn Toàn app).
+  const perCountryByWeek = showAll ? [] : selCountries.map((_, i) => {
+    const rows = (perCountryQ[i]?.data ?? []) as LtvWeekStatRow[]
+    return new Map(rows.map((r) => [r.week_start, r]))
+  })
+
+  const rail = WS.map((w) => {
     const { label, end } = weekLabel(w.week_start)
-    return { w, ratio, cl, label, end }
+    let ratio: number | null
+    let users: number
+    if (showAll) {
+      ratio = ratioOf(w)
+      users = Number(w.new_users ?? 0)
+    } else {
+      const rs: number[] = []
+      let u = 0
+      for (const m of perCountryByWeek) {
+        const row = m.get(w.week_start)
+        if (!row) continue
+        u += Number(row.new_users ?? 0)
+        const rr = ratioOf(row)
+        if (rr != null) rs.push(rr)
+      }
+      ratio = rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : null
+      users = u
+    }
+    const cl = ratio == null ? 'x' : ratio >= 100 ? 'g' : ratio >= 80 ? 'm' : 'b'
+    return { week_start: w.week_start, max_age: w.max_age, users, ratio, cl, label, end }
   })
 
   const R: [string, (c: (typeof C)[number]) => React.ReactNode][] = [
@@ -308,13 +346,13 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
       <aside className={`ltv-wk-rail ${wkCollapsed ? 'collapsed' : ''}`}>
         <div className="rh">
           <button className="ltv-rtog" onClick={() => setWkCollapsed(!wkCollapsed)} title="Thu/mở tuần">{wkCollapsed ? '▶' : '◀'}</button>
-          <span>Tuần · ÷CPI cuối</span>
+          <span title={showAll ? 'LTV÷CPI cuối của Toàn app mỗi tuần' : 'Trung bình LTV÷CPI cuối của các quốc gia đang chọn'}>Tuần · ÷CPI {showAll ? 'cuối' : 'TB'}</span>
         </div>
         {rail.map((r) => (
-          <div key={r.w.week_start} className={`ltv-wk-item ${r.w.week_start === week ? 'on' : ''}`} onClick={() => { setWeek(r.w.week_start); setV1hidden(new Set()) }}>
+          <div key={r.week_start} className={`ltv-wk-item ${r.week_start === week ? 'on' : ''}`} onClick={() => { setWeek(r.week_start); setV1hidden(new Set()) }}>
             <div className="wi-main">
               <span>{r.label}–{r.end}</span>
-              <span className="wi-sub">{r.w.max_age}d · {F.int(Number(r.w.new_users ?? 0))} user</span>
+              <span className="wi-sub">{r.max_age}d · {F.int(r.users)} user</span>
             </div>
             <span className={`wi-r ${r.cl}`}>{r.ratio == null ? '—' : F.pct(r.ratio)}</span>
           </div>
