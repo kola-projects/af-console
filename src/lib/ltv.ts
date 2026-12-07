@@ -63,6 +63,25 @@ export async function ltvContrib(date: string, app = LTV_APP_CODE): Promise<LtvC
   return data as LtvContrib
 }
 
+// ---- [0070] cohort theo NGÀY cài (shape y hệt ltvRows / ltvWeekstats; week_start mang chuỗi ngày) ----
+export async function ltvDayRows(
+  opts: { app?: string; day?: string | null; countries?: string[] | null; ages?: number[] | null },
+): Promise<LtvRow[]> {
+  const { data, error } = await supabase.rpc('ltv_day_rows', {
+    p_app_code: opts.app ?? LTV_APP_CODE,
+    p_day: opts.day ?? null,
+    p_countries: opts.countries ?? null,
+    p_ages: opts.ages ?? null,
+  })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LtvRow[]
+}
+export async function ltvDaystats(country = 'ALL', app = LTV_APP_CODE): Promise<LtvWeekStatRow[]> {
+  const { data, error } = await supabase.rpc('ltv_daystats_rows', { p_app_code: app, p_country: country })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LtvWeekStatRow[]
+}
+
 // ---- công thức doanh thu cộng dồn (week/compare) ----
 export function revCum(metric: Metric, play: number, cumAd: number, cumPurchase: number): number {
   const p = Math.max(0, Math.min(1, play))

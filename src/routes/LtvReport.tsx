@@ -1,14 +1,14 @@
 // [0066] Trang "LTV report" (app 050 GBA Emulator) — port từ tool local LTV Report/index.html.
 // Ba view đã chốt với chủ sản phẩm: (1) Hòa vốn theo quốc gia, (2) So sánh tuần cài, (3) Đóng góp theo cohort.
 // Chỉ ua + ua_manager + admin thấy (gate ở App.tsx + RLS/RPC). Số liệu khớp bản local (xem src/lib/ltv.ts).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import {
-  F, PALETTE, LTV_APP_CODE, type Metric, type LtvWeekStatRow, ltvMeta, ltvRows, ltvWeekstats, ltvContrib,
-  aggregateWeek, revCum, revDay, weekLabel,
+  F, PALETTE, LTV_APP_CODE, type Metric, type LtvRow, type LtvWeekStatRow, ltvMeta, ltvRows, ltvWeekstats, ltvContrib,
+  ltvDayRows, ltvDaystats, aggregateWeek, revCum, revDay, weekLabel,
 } from '../lib/ltv'
 
-type Tab = 'week' | 'compare' | 'contrib'
+type Tab = 'week' | 'day' | 'compare' | 'contrib'
 
 // ---------------- biểu đồ đường (port lineChart) ----------------
 type Pt = { x: number; y: number | null }
@@ -96,6 +96,10 @@ export default function LtvReport() {
   const [week, setWeek] = useState<string>('')
   const [wkCollapsed, setWkCollapsed] = useState(false)
   const [v1hidden, setV1hidden] = useState<Set<string>>(new Set())
+  // view "day" (cohort theo NGÀY cài) — dùng lại BreakevenView như view1
+  const [day, setDay] = useState<string>('')
+  const [dayCollapsed, setDayCollapsed] = useState(false)
+  const [vDhidden, setVDhidden] = useState<Set<string>>(new Set())
   // view2
   const [ages, setAges] = useState<Set<number>>(new Set([7, 30]))
   const [v2hidden, setV2hidden] = useState<Set<string>>(new Set())
@@ -145,7 +149,7 @@ export default function LtvReport() {
       </header>
 
       <nav className="ltv-tabs">
-        {([['week', 'Hòa vốn theo quốc gia'], ['compare', 'So sánh tuần cài'], ['contrib', 'Đóng góp theo cohort']] as [Tab, string][])
+        {([['week', 'Hòa vốn theo quốc gia'], ['day', 'Hòa vốn theo ngày cài'], ['compare', 'So sánh tuần cài'], ['contrib', 'Đóng góp theo cohort']] as [Tab, string][])
           .map(([t, lbl]) => (
             <div key={t} className={`ltv-tab ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)}>{lbl}</div>
           ))}
@@ -176,7 +180,7 @@ export default function LtvReport() {
           <label>Chỉ số doanh thu</label>
           <div className="ltv-seg">
             {([['total', 'Tổng'], ['ad', 'Quảng cáo'], ['iap', 'Mua (IAP)']] as [Metric, string][]).map(([v, l]) => (
-              <button key={v} className={metric === v ? 'on' : ''} onClick={() => { setMetric(v); setV1hidden(new Set()) }}>{l}</button>
+              <button key={v} className={metric === v ? 'on' : ''} onClick={() => { setMetric(v); setV1hidden(new Set()); setVDhidden(new Set()) }}>{l}</button>
             ))}
           </div>
         </div>
@@ -190,9 +194,14 @@ export default function LtvReport() {
       <div className="ltv-cols">
         <div className="ltv-wrap">
           {tab === 'week' && (
-            <WeekView M={M} week={week} setWeek={setWeek} metric={metric} play={play}
-              order={orderedPicked} wkCollapsed={wkCollapsed} setWkCollapsed={setWkCollapsed}
-              v1hidden={v1hidden} setV1hidden={setV1hidden} />
+            <BreakevenView cfg={WEEK_CFG} cohort={week} setCohort={setWeek} metric={metric} play={play}
+              order={orderedPicked} collapsed={wkCollapsed} setCollapsed={setWkCollapsed}
+              hidden={v1hidden} setHidden={setV1hidden} />
+          )}
+          {tab === 'day' && (
+            <BreakevenView cfg={DAY_CFG} cohort={day} setCohort={setDay} metric={metric} play={play}
+              order={orderedPicked} collapsed={dayCollapsed} setCollapsed={setDayCollapsed}
+              hidden={vDhidden} setHidden={setVDhidden} />
           )}
           {tab === 'compare' && (
             <CompareView metric={metric} play={play} order={orderedPicked} ages={[...ages].sort((a, b) => a - b)}
@@ -201,7 +210,7 @@ export default function LtvReport() {
           {tab === 'contrib' && <ContribView date={date} metric={metric} play={play} />}
         </div>
 
-        {(tab === 'week' || tab === 'compare') && (
+        {(tab === 'week' || tab === 'day' || tab === 'compare') && (
           <aside className={`ltv-rside ${rsideCollapsed ? 'collapsed' : ''}`}>
             <div className="ltv-rside-head">
               <button className="ltv-rtog" onClick={() => setRsideCollapsed((v) => !v)} title="Thu/mở">⟩</button>
@@ -245,28 +254,63 @@ export default function LtvReport() {
   )
 }
 
-// ---------------- VIEW 1 ----------------
-function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCollapsed, v1hidden, setV1hidden }: {
-  M: Awaited<ReturnType<typeof ltvMeta>>; week: string; setWeek: (w: string) => void
-  metric: Metric; play: number; order: string[]; wkCollapsed: boolean; setWkCollapsed: (f: boolean) => void
-  v1hidden: Set<string>; setV1hidden: (s: Set<string>) => void
+// --------- cohort config (week vs day) — UI/UX giống hệt, chỉ khác cách gom cohort ---------
+function dayLabel(d: string): string {
+  const x = new Date(d + 'T00:00:00Z')
+  return `${String(x.getUTCDate()).padStart(2, '0')}/${String(x.getUTCMonth() + 1).padStart(2, '0')}`
+}
+type CohortCfg = {
+  kind: 'week' | 'day'
+  noun: string            // 'tuần' | 'ngày'
+  nounCap: string         // 'Tuần' | 'Ngày'
+  rowsKey: string         // react-query key
+  statsKey: string        // react-query key (phải khác nhau để cache riêng)
+  fetchRows: (cohort: string, order: string[]) => Promise<LtvRow[]>
+  fetchStats: (country: string) => Promise<LtvWeekStatRow[]>
+  disp: (start: string) => string   // nhãn hiển thị của một cohort
+}
+const WEEK_CFG: CohortCfg = {
+  kind: 'week', noun: 'tuần', nounCap: 'Tuần', rowsKey: 'week', statsKey: 'weekstats',
+  fetchRows: (c, order) => ltvRows({ week: c, countries: order }),
+  fetchStats: (ctry) => ltvWeekstats(ctry),
+  disp: (s) => { const w = weekLabel(s); return `${w.label}–${w.end}` },
+}
+const DAY_CFG: CohortCfg = {
+  kind: 'day', noun: 'ngày', nounCap: 'Ngày', rowsKey: 'day', statsKey: 'daystats',
+  fetchRows: (c, order) => ltvDayRows({ day: c, countries: order }),
+  fetchStats: (ctry) => ltvDaystats(ctry),
+  disp: (s) => dayLabel(s),
+}
+
+// ---------------- VIEW 1 + tab "ngày" (chung BreakevenView) ----------------
+function BreakevenView({ cfg, cohort, setCohort, metric, play, order, collapsed, setCollapsed, hidden, setHidden }: {
+  cfg: CohortCfg; cohort: string; setCohort: (s: string) => void
+  metric: Metric; play: number; order: string[]; collapsed: boolean; setCollapsed: (f: boolean) => void
+  hidden: Set<string>; setHidden: (s: Set<string>) => void
 }) {
   const rowsQ = useQuery({
-    queryKey: ['ltv', 'week', week, order.join(',')],
-    queryFn: () => ltvRows({ week, countries: order }), enabled: !!week && order.length > 0,
+    queryKey: ['ltv', cfg.rowsKey, cohort, order.join(',')],
+    queryFn: () => cfg.fetchRows(cohort, order), enabled: !!cohort && order.length > 0,
   })
-  const statsQ = useQuery({ queryKey: ['ltv', 'weekstats'], queryFn: () => ltvWeekstats('ALL') })
-  // Rail tuần (÷CPI cuối mỗi tuần): "Toàn app" được chọn ⇒ hiện số Toàn app; KHÔNG chọn ⇒ TRUNG BÌNH
-  // LTV÷CPI cuối của các quốc gia đang chọn (fetch weekstats từng nước, chạy song song, chỉ khi cần).
+  const statsQ = useQuery({ queryKey: ['ltv', cfg.statsKey], queryFn: () => cfg.fetchStats('ALL') })
+  // Rail (÷CPI cuối mỗi cohort): "Toàn app" được chọn ⇒ số Toàn app; KHÔNG chọn ⇒ TRUNG BÌNH các nước đang chọn.
   const showAll = order.includes('ALL')
   const selCountries = order.filter((c) => c !== 'ALL')
   const perCountryQ = useQueries({
     queries: selCountries.map((code) => ({
-      queryKey: ['ltv', 'weekstats', code],
-      queryFn: () => ltvWeekstats(code),
+      queryKey: ['ltv', cfg.statsKey, code],
+      queryFn: () => cfg.fetchStats(code),
       enabled: !showAll,
     })),
   })
+  // Cohort mặc định khi chưa chọn: cohort chín nhất (max_age≥80) gần nhất, nếu không thì cohort mới nhất.
+  useEffect(() => {
+    const ws = statsQ.data ?? []
+    if (!cohort && ws.length) {
+      const def = ws.find((w) => w.max_age >= 80) ?? ws[ws.length - 1]
+      if (def) setCohort(def.week_start)
+    }
+  }, [statsQ.data, cohort]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!order.length) return <div className="ltv-card">Chọn ít nhất một quốc gia ở menu bên phải.</div>
   if (rowsQ.isLoading || statsQ.isLoading || (!showAll && perCountryQ.some((q) => q.isLoading)))
@@ -275,12 +319,10 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
 
   const C = aggregateWeek(rowsQ.data ?? [], metric, play, order)
   const maxAge = Math.max(0, ...C.flatMap((c) => c.series.map((p) => p.age)))
-  const wk = M.weeks.find((w) => w.week_start === week)
   const WS = statsQ.data ?? []
-  const idx = WS.findIndex((w) => w.week_start === week)
+  const idx = WS.findIndex((w) => w.week_start === cohort)
   const colorOf = (code: string, i: number) => (code === 'ALL' ? '#1b2430' : PALETTE[i % PALETTE.length])
 
-  // LTV÷CPI cuối từ một hàng weekstats (tuần, tuổi cuối) — dùng cho cả Toàn app lẫn từng nước.
   const ratioOf = (r: LtvWeekStatRow): number | null => {
     const rev = revCum(metric, play, Number(r.cum_ad ?? 0), Number(r.cum_purchase ?? 0))
     const nu = Number(r.new_users ?? 0), cost = Number(r.cost ?? 0), paid = Number(r.paid_installs ?? 0)
@@ -288,14 +330,13 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
     const ltv = nu ? rev / nu : null
     return ltv != null && cpi ? (ltv / cpi) * 100 : null
   }
-  // weekstats từng nước đã chọn, map theo tuần (chỉ khi KHÔNG chọn Toàn app).
-  const perCountryByWeek = showAll ? [] : selCountries.map((_, i) => {
+  const perCountryByCohort = showAll ? [] : selCountries.map((_, i) => {
     const rows = (perCountryQ[i]?.data ?? []) as LtvWeekStatRow[]
     return new Map(rows.map((r) => [r.week_start, r]))
   })
 
   const rail = WS.map((w) => {
-    const { label, end } = weekLabel(w.week_start)
+    const disp = cfg.disp(w.week_start)
     let ratio: number | null
     let users: number
     if (showAll) {
@@ -304,7 +345,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
     } else {
       const rs: number[] = []
       let u = 0
-      for (const m of perCountryByWeek) {
+      for (const m of perCountryByCohort) {
         const row = m.get(w.week_start)
         if (!row) continue
         u += Number(row.new_users ?? 0)
@@ -315,7 +356,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
       users = u
     }
     const cl = ratio == null ? 'x' : ratio >= 100 ? 'g' : ratio >= 80 ? 'm' : 'b'
-    return { week_start: w.week_start, max_age: w.max_age, users, ratio, cl, label, end }
+    return { week_start: w.week_start, max_age: w.max_age, users, ratio, cl, disp }
   })
 
   const R: [string, (c: (typeof C)[number]) => React.ReactNode][] = [
@@ -336,22 +377,23 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
   const ratioAt: Record<string, Record<number, number | null>> = {}
   C.forEach((c) => { ratioAt[c.code] = {}; c.series.forEach((p) => { ratioAt[c.code][p.age] = p.ratio }) })
   const xt = [0, 7, 14, 30, 45, 60, 80, 100, 120, 150, 180].filter((t) => t <= maxAge)
-  const vis = C.filter((c) => !v1hidden.has(c.code))
+  const vis = C.filter((c) => !hidden.has(c.code))
   const ymaxRatio = (() => { let m = 120; C.forEach((c) => c.series.forEach((p) => { if (p.ratio) m = Math.max(m, p.ratio) })); return Math.ceil(m / 20) * 20 })()
   const ymaxLtv = (() => { let m = 0; C.forEach((c) => c.series.forEach((p) => { if (p.ltv) m = Math.max(m, p.ltv) })); return Math.ceil(m * 20) / 20 || 0.1 })()
-  const toggleLeg = (k: string) => { const s = new Set(v1hidden); s.has(k) ? s.delete(k) : s.add(k); setV1hidden(s) }
+  const toggleLeg = (k: string) => { const s = new Set(hidden); s.has(k) ? s.delete(k) : s.add(k); setHidden(s) }
+  const cur = cfg.disp(cohort)
 
   return (
     <div className="ltv-wk-layout">
-      <aside className={`ltv-wk-rail ${wkCollapsed ? 'collapsed' : ''}`}>
+      <aside className={`ltv-wk-rail ${collapsed ? 'collapsed' : ''}`}>
         <div className="rh">
-          <button className="ltv-rtog" onClick={() => setWkCollapsed(!wkCollapsed)} title="Thu/mở tuần">{wkCollapsed ? '▶' : '◀'}</button>
-          <span title={showAll ? 'LTV÷CPI cuối của Toàn app mỗi tuần' : 'Trung bình LTV÷CPI cuối của các quốc gia đang chọn'}>Tuần · ÷CPI {showAll ? 'cuối' : 'TB'}</span>
+          <button className="ltv-rtog" onClick={() => setCollapsed(!collapsed)} title={`Thu/mở ${cfg.noun}`}>{collapsed ? '▶' : '◀'}</button>
+          <span title={showAll ? `LTV÷CPI cuối của Toàn app mỗi ${cfg.noun}` : 'Trung bình LTV÷CPI cuối của các quốc gia đang chọn'}>{cfg.nounCap} · ÷CPI {showAll ? 'cuối' : 'TB'}</span>
         </div>
         {rail.map((r) => (
-          <div key={r.week_start} className={`ltv-wk-item ${r.week_start === week ? 'on' : ''}`} onClick={() => { setWeek(r.week_start); setV1hidden(new Set()) }}>
+          <div key={r.week_start} className={`ltv-wk-item ${r.week_start === cohort ? 'on' : ''}`} onClick={() => { setCohort(r.week_start); setHidden(new Set()) }}>
             <div className="wi-main">
-              <span>{r.label}–{r.end}</span>
+              <span>{r.disp}</span>
               <span className="wi-sub">{r.max_age}d · {F.int(r.users)} user</span>
             </div>
             <span className={`wi-r ${r.cl}`}>{r.ratio == null ? '—' : F.pct(r.ratio)}</span>
@@ -360,13 +402,13 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
       </aside>
       <div className="ltv-wk-main">
         <div className="ltv-wk-nav">
-          <button disabled={idx >= WS.length - 1} onClick={() => setWeek(WS[idx + 1].week_start)} title="Tuần cũ hơn">◀</button>
-          <button disabled={idx <= 0} onClick={() => setWeek(WS[idx - 1].week_start)} title="Tuần mới hơn">▶</button>
-          <span className="cur">Tuần {wk ? `${weekLabel(wk.week_start).label}–${weekLabel(wk.week_start).end}` : ''} · {maxAge}d</span>
+          <button disabled={idx >= WS.length - 1} onClick={() => setCohort(WS[idx + 1].week_start)} title={`${cfg.nounCap} cũ hơn`}>◀</button>
+          <button disabled={idx <= 0} onClick={() => setCohort(WS[idx - 1].week_start)} title={`${cfg.nounCap} mới hơn`}>▶</button>
+          <span className="cur">{cfg.nounCap} {cur} · {maxAge}d</span>
         </div>
 
         <div className="ltv-card">
-          <h2>Nhóm cài tuần {wk ? `${weekLabel(wk.week_start).label}–${weekLabel(wk.week_start).end}` : ''} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
+          <h2>Nhóm cài {cfg.noun} {cur} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
           <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi. “DT từ organic” = phần doanh thu ước tính từ user KHÔNG qua cài trả phí (user của tệp GA4 − cài trả phí Adjust, giả định LTV đều nhau) — nguồn này miễn chi phí nên LTV÷CPI &lt;100% vẫn có thể lãi.</p>
           <div className="ltv-scroll">
             <table>
@@ -393,7 +435,7 @@ function WeekView({ M, week, setWeek, metric, play, order, wkCollapsed, setWkCol
                 ymax={ymaxLtv} xmax={maxAge} yfmt={(v) => '$' + v.toFixed(2)} xlabel="tuổi (ngày)" xticks={xt} />
             </div>
           </div>
-          <Legend items={C.map((c) => ({ key: c.code, name: c.name, color: colorOf(c.code, C.indexOf(c)) }))} hidden={v1hidden} onToggle={toggleLeg} />
+          <Legend items={C.map((c) => ({ key: c.code, name: c.name, color: colorOf(c.code, C.indexOf(c)) }))} hidden={hidden} onToggle={toggleLeg} />
         </div>
 
         <div className="ltv-card">

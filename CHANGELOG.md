@@ -1,3 +1,9 @@
+## 3.59.0 — 2026-12-04
+
+- **Thêm tab "Hòa vốn theo ngày cài"** (LTV report) — UI/UX **y hệt** tab "Hòa vốn theo quốc gia", chỉ khác cohort gom theo **từng ngày cài** thay vì gom 7 ngày. Rail bên trái liệt kê từng ngày (÷CPI cuối, cùng logic Toàn-app/TB-nước-chọn như tab tuần); bảng + 2 biểu đồ + bảng theo ngày tuổi giữ nguyên. Chọn quốc gia, chỉ số doanh thu, phí Play dùng chung.
+- **Tái cấu trúc không đổi hành vi:** gộp `WeekView` thành `BreakevenView` nhận `cfg` (tuần/ngày) — một nguồn UI duy nhất cho cả hai tab. Backend: 2 RPC mới `ltv_day_rows` / `ltv_daystats_rows` (migration 0070) đọc thẳng bảng gốc theo `install_date`, **không dựng materialized view**, không đụng dữ liệu gốc.
+- Kiểm parity trên DB (ngày cài 15/09): Toàn app 100,1% / US 212,7% — khớp đo tay.
+
 ## 3.58.0 — 2026-12-04
 
 - **Rail tuần (LTV report · view Hòa vốn) đổi số theo lựa chọn quốc gia:** cột "÷CPI cuối" bên trái trước đây luôn là số **Toàn app**. Nay: nếu **"Toàn app" nằm trong các quốc gia đang chọn** → giữ số Toàn app; nếu **KHÔNG chọn Toàn app** → hiện **trung bình LTV÷CPI cuối của các quốc gia đang chọn** (bỏ qua nước thiếu CPI), và dòng phụ đổi "user" thành **tổng user các nước đang chọn**. Tiêu đề rail đổi "÷CPI cuối" ↔ "÷CPI TB" kèm tooltip. Mỗi nước fetch weekstats song song (`useQueries`), chỉ khi cần.
