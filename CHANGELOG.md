@@ -1,3 +1,8 @@
+## 3.60.0 — 2026-12-08
+
+- **Tab "Hòa vốn theo ngày cài" (LTV report) thêm bộ chỉ số AdMob toàn-app:** mỗi quốc gia + Toàn app có thêm **eCPM, show rate, match rate, CTR** (CHỈ tab ngày). Đây là số AdMob theo **ngày lịch** (mọi user hoạt động hôm đó), khác bản chất cohort-theo-ngày-cài của các dòng P&L phía trên — nên chỉ hiện ở tab ngày (tab tuần gộp 7 ngày, eCPM mờ nghĩa). Tách theo từng quốc gia đang chọn **và** Toàn app.
+- Backend (migration 0071): bảng `ltv_admob_daily` lưu **volume thô** (impressions/clicks/ad_requests/matched/earnings) theo ngày×nước; mọi tỉ số tính lúc đọc (Σvolume rồi mới chia — không trung bình tỉ lệ) qua RPC `ltv_admob_rows` (gate `ltv_can_view`). Edge function `ltv-050-sync` thêm `stepAdmob` nạp qua bdash `get_admob_metrics` (gộp cả 2 admob app id của 050). Dữ liệu đổ theo **cron LTV hằng ngày** (7 ngày gần nhất); backfill lịch sử cần một lần chạy cron có `date_from`.
+
 ## 3.59.0 — 2026-12-04
 
 - **Thêm tab "Hòa vốn theo ngày cài"** (LTV report) — UI/UX **y hệt** tab "Hòa vốn theo quốc gia", chỉ khác cohort gom theo **từng ngày cài** thay vì gom 7 ngày. Rail bên trái liệt kê từng ngày (÷CPI cuối, cùng logic Toàn-app/TB-nước-chọn như tab tuần); bảng + 2 biểu đồ + bảng theo ngày tuổi giữ nguyên. Chọn quốc gia, chỉ số doanh thu, phí Play dùng chung.

@@ -82,6 +82,19 @@ export async function ltvDaystats(country = 'ALL', app = LTV_APP_CODE): Promise<
   return (data ?? []) as LtvWeekStatRow[]
 }
 
+// ---- [0071] Bộ chỉ số AdMob toàn-app theo NGÀY lịch × nước (chỉ tab ngày) ----
+// Khác bản chất cohort: đây là số AdMob của mọi user hoạt động trong ngày đó, không bóc theo ngày cài.
+export type LtvAdmobRow = {
+  country_code: string
+  impressions: number; clicks: number; ad_requests: number; matched_requests: number; est_earnings: number
+  ecpm: number | null; ctr: number | null; match_rate: number | null; show_rate: number | null
+}
+export async function ltvAdmobRows(day: string, countries: string[] | null, app = LTV_APP_CODE): Promise<LtvAdmobRow[]> {
+  const { data, error } = await supabase.rpc('ltv_admob_rows', { p_app_code: app, p_day: day, p_countries: countries ?? null })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LtvAdmobRow[]
+}
+
 // ---- công thức doanh thu cộng dồn (week/compare) ----
 export function revCum(metric: Metric, play: number, cumAd: number, cumPurchase: number): number {
   const p = Math.max(0, Math.min(1, play))

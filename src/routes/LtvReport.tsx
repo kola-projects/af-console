@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import {
   F, PALETTE, LTV_APP_CODE, type Metric, type LtvRow, type LtvWeekStatRow, ltvMeta, ltvRows, ltvWeekstats, ltvContrib,
-  ltvDayRows, ltvDaystats, aggregateWeek, revCum, revDay, weekLabel,
+  ltvDayRows, ltvDaystats, ltvAdmobRows, type LtvAdmobRow, aggregateWeek, revCum, revDay, weekLabel,
 } from '../lib/ltv'
 
 type Tab = 'week' | 'day' | 'compare' | 'contrib'
@@ -303,6 +303,12 @@ function BreakevenView({ cfg, cohort, setCohort, metric, play, order, collapsed,
       enabled: !showAll,
     })),
   })
+  // [0071] Bộ chỉ số AdMob (eCPM/show/match/CTR) — CHỈ tab ngày; toàn-app theo ngày lịch, không chặn tải cả view.
+  const admobQ = useQuery({
+    queryKey: ['ltv', 'admob', cohort, order.join(',')],
+    queryFn: () => ltvAdmobRows(cohort, order),
+    enabled: cfg.kind === 'day' && !!cohort && order.length > 0,
+  })
   // Cohort mặc định khi chưa chọn: cohort chín nhất (max_age≥80) gần nhất, nếu không thì cohort mới nhất.
   useEffect(() => {
     const ws = statsQ.data ?? []
@@ -322,6 +328,8 @@ function BreakevenView({ cfg, cohort, setCohort, metric, play, order, collapsed,
   const WS = statsQ.data ?? []
   const idx = WS.findIndex((w) => w.week_start === cohort)
   const colorOf = (code: string, i: number) => (code === 'ALL' ? '#1b2430' : PALETTE[i % PALETTE.length])
+  const admobBy = new Map((admobQ.data ?? []).map((r) => [r.country_code, r] as const))
+  const pctRate = (v: number | null | undefined, dp = 0) => (v == null ? '—' : (v * 100).toFixed(dp) + '%')
 
   const ratioOf = (r: LtvWeekStatRow): number | null => {
     const rev = revCum(metric, play, Number(r.cum_ad ?? 0), Number(r.cum_purchase ?? 0))
@@ -372,6 +380,17 @@ function BreakevenView({ cfg, cohort, setCohort, metric, play, order, collapsed,
     ['Lợi nhuận ($)', (c) => <span className={c.profit >= 0 ? 'pos' : 'neg'}>{F.money(c.profit)}</span>],
     ['Cỡ mẫu', (c) => <span className={`s-${c.sample === 'đủ' ? 'full' : c.sample === 'xu hướng' ? 'trend' : 'small'}`}>{c.sample}</span>],
   ]
+  if (cfg.kind === 'day') {
+    const ga = (fn: (a: LtvAdmobRow) => React.ReactNode) => (c: (typeof C)[number]): React.ReactNode => {
+      const a = admobBy.get(c.code); return a ? fn(a) : '—'
+    }
+    R.push(
+      ['eCPM (AdMob, $)', ga((a) => F.money(a.ecpm))],
+      ['Show rate (AdMob)', ga((a) => pctRate(a.show_rate))],
+      ['Match rate (AdMob)', ga((a) => pctRate(a.match_rate))],
+      ['CTR (AdMob)', ga((a) => pctRate(a.ctr, 1))],
+    )
+  }
   const ages: number[] = []
   for (let a = 0; a <= maxAge; a++) ages.push(a)
   const ratioAt: Record<string, Record<number, number | null>> = {}
@@ -409,7 +428,7 @@ function BreakevenView({ cfg, cohort, setCohort, metric, play, order, collapsed,
 
         <div className="ltv-card">
           <h2>Nhóm cài {cfg.noun} {cur} · tuổi 0–{maxAge} ngày · chỉ số: {metricLabel(metric)}{play > 0 ? ` · sau phí Play ${Math.round(play * 100)}%` : ''}</h2>
-          <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi. “DT từ organic” = phần doanh thu ước tính từ user KHÔNG qua cài trả phí (user của tệp GA4 − cài trả phí Adjust, giả định LTV đều nhau) — nguồn này miễn chi phí nên LTV÷CPI &lt;100% vẫn có thể lãi.</p>
+          <p className="sub">LTV÷CPI ≥100% = hòa vốn. Lợi nhuận = doanh thu (sau phí) − chi. “DT từ organic” = phần doanh thu ước tính từ user KHÔNG qua cài trả phí (user của tệp GA4 − cài trả phí Adjust, giả định LTV đều nhau) — nguồn này miễn chi phí nên LTV÷CPI &lt;100% vẫn có thể lãi.{cfg.kind === 'day' && ' Nhóm eCPM / show rate / match rate / CTR là số AdMob của TOÀN APP theo ngày lịch (mọi user hoạt động hôm đó), không bóc theo nhóm ngày cài.'}</p>
           <div className="ltv-scroll">
             <table>
               <thead><tr><th className="k">Chỉ số \ Quốc gia</th>{C.map((c) => <th key={c.code} className={c.code === 'ALL' ? 'all' : ''}>{c.name}</th>)}</tr></thead>
